@@ -270,23 +270,28 @@ let profilesData=[
   {id:4,user:'anonuevo',name:'Iglesia Año Nuevo',role:'iglesia',iglesia:'Año Nuevo'},
 ];
 
-// ── CSV PARSER ROBUSTO ──
+// ── CSV/TSV PARSER ROBUSTO ──
 function parseCSV(text) {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 2) return [];
-  // limpiar BOM
   const rawHeaders = lines[0].replace(/^\uFEFF/,'');
-  const headers = rawHeaders.split(',').map(h => h.replace(/^"|"$/g,'').trim());
+  const sep = rawHeaders.includes('\t') ? '\t' : ',';
+  const headers = rawHeaders.split(sep).map(h => h.replace(/^"|"$/g,'').trim());
   return lines.slice(1).map(line => {
-    const vals=[]; let cur='',inQ=false;
-    for (let i=0;i<line.length;i++) {
-      const ch=line[i];
-      if (ch==='"'&&line[i+1]==='"') { cur+='"'; i++; }
-      else if (ch==='"') { inQ=!inQ; }
-      else if (ch===','&&!inQ) { vals.push(cur.trim()); cur=''; }
-      else cur+=ch;
+    let vals;
+    if (sep === '\t') {
+      vals = line.split('\t').map(v => v.replace(/^"|"$/g,'').trim());
+    } else {
+      vals=[]; let cur='',inQ=false;
+      for (let i=0;i<line.length;i++) {
+        const ch=line[i];
+        if (ch=='"'&&line[i+1]=='"') { cur+='"'; i++; }
+        else if (ch=='"') { inQ=!inQ; }
+        else if (ch==','&&!inQ) { vals.push(cur.trim()); cur=''; }
+        else cur+=ch;
+      }
+      vals.push(cur.trim());
     }
-    vals.push(cur.trim());
     const obj={};
     headers.forEach((h,i)=>{ obj[h]=(vals[i]||'').replace(/^"|"$/g,'').trim(); });
     return obj;
@@ -336,7 +341,7 @@ function setStatus(state,msg){
 // ── HELPERS ──
 function parseMonto(v){
   if(v===null||v===undefined||v==='') return 0;
-  const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));
+  const n=parseFloat(String(v).replace(/S\/\.?/gi,"").replace(/,/g,"").replace(/[^0-9.-]/g,""));
   return isNaN(n)?0:Math.abs(n);
 }
 function fmtS(n){ return 'S/ '+Math.abs(n).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2}); }
